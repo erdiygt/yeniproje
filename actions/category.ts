@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { CATALOG_TAG } from "@/lib/catalog-data";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import {
@@ -95,6 +96,7 @@ function revalidateCatalogPaths(
   slug?: string | null,
   previousSlug?: string | null
 ) {
+  updateTag(CATALOG_TAG);
   revalidatePath("/");
   revalidatePath("/urunler");
   revalidatePath("/admin/categories");

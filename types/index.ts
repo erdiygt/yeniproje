@@ -90,8 +90,11 @@ export interface Product {
   coverImage: string | null;
   gallery: string[];
   price: number | null;
+  /** Primary category (breadcrumb, card label) — first of categoryIds */
   categoryId: string | null;
   category?: ProductCategoryRef | null;
+  categoryIds: string[];
+  categories: ProductCategoryRef[];
   status: "draft" | "published";
   publishedAt: Date | null;
   seoTitle: string | null;
@@ -108,7 +111,8 @@ export interface ProductFormData {
   coverImage?: string;
   gallery?: string[];
   price?: string;
-  categoryId?: string;
+  /** First id is the primary category */
+  categoryIds?: string[];
   status: "draft" | "published";
   publishedAt?: string;
   seoTitle?: string;

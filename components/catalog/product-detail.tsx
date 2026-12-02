@@ -11,7 +11,7 @@ import { Breadcrumb } from "@/components/common/breadcrumb";
 import { ProductGallery } from "@/components/catalog/product-gallery";
 import { ProductCard } from "@/components/catalog/product-card";
 import { categoryPath, productPath } from "@/lib/catalog-paths";
-import { getRelatedProducts } from "@/services/product.service";
+import { getRelatedProductsSafe } from "@/lib/catalog-data";
 import type { Product } from "@/types";
 
 interface ProductDetailProps {
@@ -19,16 +19,11 @@ interface ProductDetailProps {
 }
 
 export async function ProductDetail({ product }: ProductDetailProps) {
-  let relatedProducts: Product[] = [];
-  try {
-    relatedProducts = await getRelatedProducts(
-      product.slug,
-      product.categoryId,
-      3
-    );
-  } catch {
-    relatedProducts = [];
-  }
+  const relatedProducts: Product[] = await getRelatedProductsSafe(
+    product.slug,
+    product.categoryId,
+    3
+  );
 
   const whatsappUrl = `https://wa.me/${siteConfig.whatsapp.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(
     `Merhaba, ${product.title} ürünü hakkında bilgi almak istiyorum.`
@@ -90,7 +85,9 @@ export async function ProductDetail({ product }: ProductDetailProps) {
 
   return (
     <>
-      <JsonLd data={[breadcrumbSchema, productSchema]} />
+      <JsonLd
+        data={productSchema ? [breadcrumbSchema, productSchema] : [breadcrumbSchema]}
+      />
       <Header />
       <main className="bg-white pt-[72px]">
         <section className="section-padding">

@@ -13,6 +13,12 @@ import { Footer } from "@/components/layout/footer";
 import { HeroSection } from "@/sections/hero";
 import { faqItems } from "@/lib/data/faq";
 import { getPublishedPostsSafe } from "@/lib/blog-data";
+import {
+  getPublishedCategoriesSafe,
+  getPublishedProductsSafe,
+} from "@/lib/catalog-data";
+import { HomeCategoriesSection } from "@/sections/home-categories";
+import { LatestProductsSection } from "@/sections/latest-products";
 
 const ReferencesSection = dynamic(
   () =>
@@ -58,7 +64,11 @@ export const metadata: Metadata = generateSEO({
 });
 
 export default async function HomePage() {
-  const posts = await getPublishedPostsSafe(2);
+  const [posts, categories, latestProducts] = await Promise.all([
+    getPublishedPostsSafe(2),
+    getPublishedCategoriesSafe(),
+    getPublishedProductsSafe(8),
+  ]);
 
   const schemas = [
     getOrganizationSchema(),
@@ -79,6 +89,8 @@ export default async function HomePage() {
       <main>
         <HeroSection />
         <ReferencesSection />
+        <HomeCategoriesSection categories={categories} />
+        <LatestProductsSection products={latestProducts} />
         <AboutSection />
         <TestimonialsSection />
         <BlogPreviewSection posts={posts} />

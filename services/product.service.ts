@@ -26,6 +26,7 @@ type ProductRecord = {
   createdAt: Date;
   updatedAt: Date;
   category?: CategorySelect | null;
+  categories?: CategorySelect[];
 };
 
 function mapCategoryRef(
@@ -41,6 +42,17 @@ function mapCategoryRef(
   };
 }
 
+function sortPrimaryFirst(
+  categories: CategorySelect[],
+  primaryId: string | null
+): CategorySelect[] {
+  return [...categories].sort((a, b) => {
+    if (a.id === primaryId) return -1;
+    if (b.id === primaryId) return 1;
+    return a.name.localeCompare(b.name, "tr");
+  });
+}
+
 function mapProduct(product: ProductRecord, publicOnly = false): Product {
   return {
     id: product.id,
@@ -53,6 +65,12 @@ function mapProduct(product: ProductRecord, publicOnly = false): Product {
     price: product.price === null ? null : Number(product.price),
     categoryId: product.categoryId,
     category: mapCategoryRef(product.category, publicOnly),
+    categoryIds: sortPrimaryFirst(product.categories ?? [], product.categoryId).map(
+      (category) => category.id
+    ),
+    categories: sortPrimaryFirst(product.categories ?? [], product.categoryId)
+      .map((category) => mapCategoryRef(category, publicOnly))
+      .filter((category): category is NonNullable<typeof category> => Boolean(category)),
     status: product.status as Product["status"],
     publishedAt: product.publishedAt,
     seoTitle: product.seoTitle,
@@ -74,7 +92,12 @@ function parsePrice(value?: string): Prisma.Decimal | null {
 
 const productInclude = {
   category: { select: { id: true, name: true, slug: true, status: true } },
+  categories: { select: { id: true, name: true, slug: true, status: true } },
 } as const;
+
+function uniqueCategoryIds(ids?: string[]): string[] {
+  return Array.from(new Set((ids ?? []).filter(Boolean)));
+}
 
 export async function getPublishedProducts(limit?: number): Promise<Product[]> {
   const products = await prisma.product.findMany({
@@ -114,7 +137,7 @@ export async function getPublishedProductsByCategory(
   categoryId: string
 ): Promise<Product[]> {
   const products = await prisma.product.findMany({
-    where: { status: "published", categoryId },
+    where: { status: "published", categories: { some: { id: categoryId } } },
     orderBy: { publishedAt: "desc" },
     include: productInclude,
   });
@@ -128,7 +151,10 @@ export async function getPublishedProductsByCategoryPage(
 ): Promise<{ products: Product[]; total: number }> {
   const safePage = Math.max(1, page);
   const skip = (safePage - 1) * perPage;
-  const where = { status: "published" as const, categoryId };
+  const where = {
+    status: "published" as const,
+    categories: { some: { id: categoryId } },
+  };
 
   const [total, products] = await Promise.all([
     prisma.product.count({ where }),
@@ -181,7 +207,7 @@ export async function getRelatedProducts(
         where: {
           status: "published",
           slug: { not: slug },
-          categoryId,
+          categories: { some: { id: categoryId } },
         },
         orderBy: { publishedAt: "desc" },
         take: limit,
@@ -211,6 +237,7 @@ export async function getRelatedProducts(
 }
 
 export async function createProduct(data: ProductFormData): Promise<Product> {
+  const categoryIds = uniqueCategoryIds(data.categoryIds);
   const product = await prisma.product.create({
     data: {
       title: data.title,
@@ -220,7 +247,8 @@ export async function createProduct(data: ProductFormData): Promise<Product> {
       coverImage: data.coverImage || null,
       gallery: data.gallery ?? [],
       price: parsePrice(data.price),
-      categoryId: data.categoryId || null,
+      categoryId: categoryIds[0] ?? null,
+      categories: { connect: categoryIds.map((id) => ({ id })) },
       status: data.status,
       publishedAt: data.publishedAt ? new Date(data.publishedAt) : null,
       seoTitle: data.seoTitle || null,
@@ -235,6 +263,7 @@ export async function updateProduct(
   id: string,
   data: ProductFormData
 ): Promise<Product> {
+  const categoryIds = uniqueCategoryIds(data.categoryIds);
   const product = await prisma.product.update({
     where: { id },
     data: {
@@ -245,7 +274,8 @@ export async function updateProduct(
       coverImage: data.coverImage || null,
       gallery: data.gallery ?? [],
       price: parsePrice(data.price),
-      categoryId: data.categoryId || null,
+      categoryId: categoryIds[0] ?? null,
+      categories: { set: categoryIds.map((id) => ({ id })) },
       status: data.status,
       publishedAt: data.publishedAt ? new Date(data.publishedAt) : null,
       seoTitle: data.seoTitle || null,

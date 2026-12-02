@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { siteConfig } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/json-ld";
@@ -17,10 +16,7 @@ import {
   PaginationSeoLinks,
 } from "@/components/catalog/catalog-pagination";
 import { categoryPath, productPath } from "@/lib/catalog-paths";
-import {
-  getPublishedCategoriesSafe,
-  getPublishedProductsByCategoryPageSafe,
-} from "@/lib/catalog-data";
+import { getPublishedProductsByCategoryPageSafe } from "@/lib/catalog-data";
 import {
   PRODUCTS_PER_PAGE,
   buildCanonicalUrl,
@@ -50,14 +46,11 @@ export async function CategoryArchive({
     redirect(basePath);
   }
 
-  const [{ products, total }, categories] = await Promise.all([
-    getPublishedProductsByCategoryPageSafe(
-      category.id,
-      requestedPage,
-      PRODUCTS_PER_PAGE
-    ),
-    getPublishedCategoriesSafe(),
-  ]);
+  const { products, total } = await getPublishedProductsByCategoryPageSafe(
+    category.id,
+    requestedPage,
+    PRODUCTS_PER_PAGE
+  );
 
   const totalPages = getTotalPages(total);
   const currentPage = Math.min(requestedPage, totalPages);
@@ -132,28 +125,6 @@ export async function CategoryArchive({
                   {totalPages > 1 ? ` · Sayfa ${currentPage}/${totalPages}` : ""}
                 </p>
               )}
-            </div>
-
-            <div className="mb-10 flex flex-wrap justify-center gap-2">
-              <Link
-                href="/urunler"
-                className="rounded-full border border-border bg-white px-4 py-2 text-sm font-medium text-[#101214] transition-colors hover:border-primary hover:text-primary"
-              >
-                Tümü
-              </Link>
-              {categories.map((item) => (
-                <Link
-                  key={item.id}
-                  href={categoryPath(item.slug)}
-                  className={`rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
-                    item.id === category.id
-                      ? "border-primary bg-primary text-white"
-                      : "border-border bg-white text-[#101214] hover:border-primary hover:text-primary"
-                  }`}
-                >
-                  {item.name}
-                </Link>
-              ))}
             </div>
 
             {products.length === 0 ? (

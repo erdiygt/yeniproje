@@ -141,7 +141,13 @@ function stripHtml(value: string): string {
     .trim();
 }
 
-/** Product JSON-LD — ürün alanlarından otomatik üretilir */
+/**
+ * Product JSON-LD — ürün alanlarından otomatik üretilir.
+ * Google, Product için offers / review / aggregateRating alanlarından birini
+ * zorunlu tutar. Fiyatı olmayan üründe bunların hiçbiri gerçek veriyle
+ * doldurulamayacağı için şema üretilmez (null döner); fiyat girildiğinde
+ * offers ile birlikte otomatik olarak geri gelir.
+ */
 export function getProductSchema(product: {
   title: string;
   slug: string;
@@ -155,6 +161,10 @@ export function getProductSchema(product: {
   publishedAt?: Date | null;
   updatedAt?: Date | null;
 }) {
+  if (product.price === null || product.price === undefined) {
+    return null;
+  }
+
   const url = `${siteConfig.url}${productPath(product.slug)}`;
   const description =
     product.seoDescription?.trim() ||
@@ -196,22 +206,20 @@ export function getProductSchema(product: {
     schema.releaseDate = product.publishedAt.toISOString();
   }
 
-  if (product.price !== null && product.price !== undefined) {
-    schema.offers = {
-      "@type": "Offer",
-      url,
-      priceCurrency: "TRY",
-      price: Number(product.price).toFixed(2),
-      availability: "https://schema.org/InStock",
-      itemCondition: "https://schema.org/NewCondition",
-      seller: {
-        "@type": "Organization",
-        name: siteConfig.name,
-        url: siteConfig.url,
-        telephone: siteConfig.phone,
-      },
-    };
-  }
+  schema.offers = {
+    "@type": "Offer",
+    url,
+    priceCurrency: "TRY",
+    price: Number(product.price).toFixed(2),
+    availability: "https://schema.org/InStock",
+    itemCondition: "https://schema.org/NewCondition",
+    seller: {
+      "@type": "Organization",
+      name: siteConfig.name,
+      url: siteConfig.url,
+      telephone: siteConfig.phone,
+    },
+  };
 
   return schema;
 }

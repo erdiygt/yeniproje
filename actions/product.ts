@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { CATALOG_TAG } from "@/lib/catalog-data";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import {
@@ -16,7 +17,7 @@ import {
   SLUG_PATTERN,
   assertAllowedMediaUrls,
 } from "@/lib/catalog-validation";
-import type { ProductFormData } from "@/types";
+import type { Product, ProductFormData } from "@/types";
 
 function hasTextContent(value: string): boolean {
   return value.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim().length > 0;
@@ -43,7 +44,7 @@ const productDataSchema = z.object({
   coverImage: z.string().optional(),
   gallery: z.array(z.string().min(1)).optional(),
   price: z.string().optional(),
-  categoryId: z.string().optional(),
+  categoryIds: z.array(z.string().min(1)).optional(),
   status: z.enum(["draft", "published"]),
   publishedAt: z.string().optional(),
   seoTitle: z.string().optional(),
@@ -67,7 +68,9 @@ function validateProductData(data: ProductFormData) {
     coverImage: normalizeOptional(data.coverImage),
     gallery: (data.gallery ?? []).filter((url) => url.trim().length > 0),
     price: normalizeOptional(data.price),
-    categoryId: normalizeOptional(data.categoryId),
+    categoryIds: Array.from(
+      new Set((data.categoryIds ?? []).map((id) => id.trim()).filter(Boolean))
+    ),
     status: data.status,
     publishedAt: normalizeOptional(data.publishedAt),
     seoTitle: normalizeOptional(data.seoTitle),
@@ -112,22 +115,27 @@ async function assertProductSlugAvailable(slug: string) {
 
 function revalidateProductPaths(
   slug?: string | null,
-  categorySlug?: string | null,
+  categorySlugs: string[] = [],
   previousSlug?: string | null,
-  previousCategorySlug?: string | null
+  previousCategorySlugs: string[] = []
 ) {
+  updateTag(CATALOG_TAG);
   revalidatePath("/");
   revalidatePath("/", "layout");
   revalidatePath("/urunler");
   revalidatePath("/admin/products");
 
   for (const value of new Set(
-    [slug, previousSlug, categorySlug, previousCategorySlug].filter(
+    [slug, previousSlug, ...categorySlugs, ...previousCategorySlugs].filter(
       (item): item is string => Boolean(item)
     )
   )) {
     revalidatePath(`/${value}`);
   }
+}
+
+function categorySlugsOf(product: Product): string[] {
+  return product.categories.map((category) => category.slug);
 }
 
 function mapPrismaCatalogError(error: unknown): never {
@@ -141,7 +149,7 @@ function mapPrismaCatalogError(error: unknown): never {
     if (code === "P2002") {
       throw new Error("Bu slug zaten kullanılıyor. Lütfen farklı bir slug seçin.");
     }
-    if (code === "P2003") {
+    if (code === "P2003" || code === "P2025") {
       throw new Error("Seçilen kategori geçersiz.");
     }
   }
@@ -154,7 +162,7 @@ export async function createProductAction(data: ProductFormData) {
   await assertProductSlugAvailable(validated.slug);
   try {
     const product = await createProduct(validated);
-    revalidateProductPaths(product.slug, product.category?.slug);
+    revalidateProductPaths(product.slug, categorySlugsOf(product));
     return product;
   } catch (error) {
     mapPrismaCatalogError(error);
@@ -178,9 +186,9 @@ export async function updateProductAction(id: string, data: ProductFormData) {
     const product = await updateProduct(id, validated);
     revalidateProductPaths(
       product.slug,
-      product.category?.slug,
+      categorySlugsOf(product),
       existing.slug,
-      existing.category?.slug
+      categorySlugsOf(existing)
     );
     return product;
   } catch (error) {
@@ -200,5 +208,5 @@ export async function deleteProductAction(id: string) {
   }
 
   await deleteProduct(id);
-  revalidateProductPaths(existing.slug, existing.category?.slug);
+  revalidateProductPaths(existing.slug, categorySlugsOf(existing));
 }

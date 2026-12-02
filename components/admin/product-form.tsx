@@ -42,7 +42,7 @@ const productSchema = z.object({
   coverImage: z.string().optional(),
   gallery: z.array(z.string()).optional(),
   price: z.string().optional(),
-  categoryId: z.string().optional(),
+  categoryIds: z.array(z.string()).optional(),
   status: z.enum(["draft", "published"]),
   publishedAt: z.string().optional(),
   seoTitle: z.string().optional(),
@@ -81,8 +81,8 @@ export function ProductForm({ product, categories }: ProductFormProps) {
         product?.price === null || product?.price === undefined
           ? ""
           : String(product.price),
-      categoryId: product?.categoryId || "",
-      status: (product?.status as "draft" | "published") || "draft",
+      categoryIds: product?.categoryIds ?? [],
+      status: (product?.status as "draft" | "published") || "published",
       publishedAt: product?.publishedAt
         ? new Date(product.publishedAt).toISOString().slice(0, 16)
         : "",
@@ -106,7 +106,7 @@ export function ProductForm({ product, categories }: ProductFormProps) {
     try {
       const payload = {
         ...data,
-        categoryId: data.categoryId || undefined,
+        categoryIds: data.categoryIds ?? [],
         gallery: data.gallery || [],
       };
 
@@ -242,19 +242,56 @@ export function ProductForm({ product, categories }: ProductFormProps) {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="categoryId">Kategori</Label>
-                <select
-                  id="categoryId"
-                  className="flex h-11 w-full rounded-lg border border-input bg-background px-4 py-2 text-sm"
-                  {...register("categoryId")}
-                >
-                  <option value="">Kategori seçin</option>
-                  {categories.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))}
-                </select>
+                <Label>Kategoriler</Label>
+                <Controller
+                  name="categoryIds"
+                  control={control}
+                  render={({ field }) => {
+                    const selected = field.value ?? [];
+                    const toggle = (id: string) =>
+                      field.onChange(
+                        selected.includes(id)
+                          ? selected.filter((value) => value !== id)
+                          : [...selected, id]
+                      );
+
+                    return categories.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">
+                        Henüz kategori yok.
+                      </p>
+                    ) : (
+                      <div className="max-h-64 space-y-1 overflow-y-auto rounded-lg border border-input bg-background p-2">
+                        {categories.map((category) => {
+                          const checked = selected.includes(category.id);
+                          const isPrimary = selected[0] === category.id;
+                          return (
+                            <label
+                              key={category.id}
+                              className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-muted"
+                            >
+                              <input
+                                type="checkbox"
+                                className="h-4 w-4 accent-[#FE4203]"
+                                checked={checked}
+                                onChange={() => toggle(category.id)}
+                              />
+                              <span className="flex-1">{category.name}</span>
+                              {isPrimary && (
+                                <span className="rounded-full bg-[#FE4203]/10 px-2 py-0.5 text-xs font-medium text-[#FE4203]">
+                                  Ana
+                                </span>
+                              )}
+                            </label>
+                          );
+                        })}
+                      </div>
+                    );
+                  }}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Birden fazla kategori seçebilirsiniz. İlk seçilen ana kategori
+                  olur (ürün sayfasındaki yol ve etiket).
+                </p>
               </div>
 
               <div className="space-y-2">
